@@ -72,7 +72,7 @@ func (s *Store) Overview(ctx context.Context) (model.Overview, error) {
 	}
 	for _, sc := range scans {
 		// A scan that is still running says nothing about health yet.
-		if sc.Status == "running" {
+		if sc.Status == "running" || sc.Status == "cancelled" {
 			continue
 		}
 		o.RecentScans.Total++

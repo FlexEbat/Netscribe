@@ -184,3 +184,39 @@ func TestMergeRefusesMoreTagsThanADeviceMayHave(t *testing.T) {
 		t.Errorf("the device is gone: %v", err)
 	}
 }
+
+func TestUpdateLinkChangesThePortsOfAHandDrawnLinkOnly(t *testing.T) {
+	s := newTestStore(t)
+	a := mustCreate(t, s, model.ManualDevice{Label: "A"})
+	b := mustCreate(t, s, model.ManualDevice{Label: "B"})
+	c := mustCreate(t, s, model.ManualDevice{Label: "C"})
+	l, err := s.CreateLink(bg, model.ManualLink{ADeviceID: a.ID, APort: "p1", BDeviceID: b.ID, BPort: "q1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := s.CreateLink(bg, model.ManualLink{ADeviceID: a.ID, APort: "p2", BDeviceID: b.ID, BPort: "q2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := "p9"
+	got, err := s.UpdateLink(bg, l.ID, &a.ID, &b.ID, &port, nil)
+	if err != nil || got.APort != "p9" || got.BPort != "q1" {
+		t.Fatalf("got %+v, %v, want the first port changed and the second kept", got, err)
+	}
+	if _, err := s.UpdateLink(bg, l.ID, nil, &c.ID, nil, nil); !errors.Is(err, model.ErrLinkDevices) {
+		t.Errorf("another device: %v", err)
+	}
+	same, same2 := "p2", "q2"
+	if _, err := s.UpdateLink(bg, l.ID, nil, nil, &same, &same2); !errors.Is(err, ErrConflict) {
+		t.Errorf("the ports of another link: %v", err)
+	}
+	if _, err := s.UpdateLink(bg, 9999, nil, nil, &port, nil); !errors.Is(err, ErrNotFound) {
+		t.Errorf("a missing link: %v", err)
+	}
+	if _, err := s.db.Exec(`UPDATE links SET source = 'lldp' WHERE id = ?`, other.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.UpdateLink(bg, other.ID, nil, nil, &port, nil); !errors.Is(err, ErrNotManual) {
+		t.Errorf("a link a scan found: %v", err)
+	}
+}

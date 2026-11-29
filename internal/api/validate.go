@@ -298,6 +298,33 @@ type linkBody struct {
 	BPort     string `json:"bPort"`
 }
 
+// linkPatch is the body of PATCH /api/links/{id}. Only the ports change; the devices are
+// accepted so that a request that names other ones is refused and not ignored.
+type linkPatch struct {
+	ADeviceID *int64  `json:"aDeviceId"`
+	BDeviceID *int64  `json:"bDeviceId"`
+	APort     *string `json:"aPort"`
+	BPort     *string `json:"bPort"`
+}
+
+// ports cleans the ports that are given and checks their length.
+func (p linkPatch) ports() (aPort, bPort *string, err error) {
+	for _, in := range []struct {
+		src *string
+		dst **string
+	}{{p.APort, &aPort}, {p.BPort, &bPort}} {
+		if in.src == nil {
+			continue
+		}
+		v := cleanLabel(*in.src)
+		if utf8.RuneCountInString(v) > maxPortRunes {
+			return nil, nil, errPortLong
+		}
+		*in.dst = &v
+	}
+	return aPort, bPort, nil
+}
+
 // manualLink validates the body of POST /api/links. That both devices exist is the store's concern.
 func (b linkBody) manualLink() (model.ManualLink, error) {
 	if b.ADeviceID == b.BDeviceID {

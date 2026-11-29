@@ -240,7 +240,7 @@ func (s *Store) StartScan(ctx context.Context, target string) (model.Scan, error
 
 // FinishScan closes a running scan as done or failed.
 func (s *Store) FinishScan(ctx context.Context, id int64, status, errMsg string) error {
-	if status != "done" && status != "failed" {
+	if status != "done" && status != "failed" && status != "cancelled" {
 		return fmt.Errorf("finish scan: invalid status %q", status)
 	}
 	n, err := s.q.FinishScan(ctx, dbgen.FinishScanParams{

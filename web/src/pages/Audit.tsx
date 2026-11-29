@@ -32,6 +32,8 @@ const actions = [
   "token_create",
   "token_revoke",
   "scan_start",
+  "scan_cancel",
+  "link_update",
   "device_create",
   "device_edit",
   "device_delete",

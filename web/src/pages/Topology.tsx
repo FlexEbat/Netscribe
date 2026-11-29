@@ -222,6 +222,7 @@ export function Topology() {
             setLinkId(null)
             load()
           }}
+          onUpdated={load}
         />
       ) : null}
       {view === "clusters" ? (

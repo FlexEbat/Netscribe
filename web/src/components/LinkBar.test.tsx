@@ -63,3 +63,44 @@ describe("LinkBar", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("could not be deleted")
   })
 })
+
+describe("LinkBar port editing", () => {
+  it("saves new ports and tells the page", async () => {
+    const fetchMock = mockFetch({
+      "PATCH /api/links/7": () => json(200, { link: link({ aPort: "Gi1" }) }),
+    })
+    const onUpdated = vi.fn()
+    render(
+      <LinkBar
+        link={link()}
+        aName="router"
+        bName="nas"
+        canEdit
+        onDeleted={vi.fn()}
+        onUpdated={onUpdated}
+      />,
+    )
+    await userEvent.click(screen.getByRole("button", { name: "Edit ports" }))
+    const a = screen.getByLabelText("Port on router")
+    await userEvent.clear(a)
+    await userEvent.type(a, "Gi1")
+    await userEvent.type(screen.getByLabelText("Port on nas"), "lan2")
+    await userEvent.click(screen.getByRole("button", { name: "Save" }))
+    await vi.waitFor(() => expect(onUpdated).toHaveBeenCalled())
+    const init = fetchMock.calls.find((c) => c.method === "PATCH")?.init
+    expect(JSON.parse(String(init?.body))).toEqual({ aPort: "Gi1", bPort: "lan2" })
+  })
+
+  it("says so when the ports belong to another link", async () => {
+    mockFetch({ "PATCH /api/links/7": () => json(409, { error: "this link already exists" }) })
+    render(<LinkBar link={link()} aName="router" bName="nas" canEdit onDeleted={vi.fn()} />)
+    await userEvent.click(screen.getByRole("button", { name: "Edit ports" }))
+    await userEvent.click(screen.getByRole("button", { name: "Save" }))
+    expect(await screen.findByRole("alert")).toHaveTextContent("already has these ports")
+  })
+
+  it("offers no editing for a link a scan found", () => {
+    bar(link({ source: "lldp" }))
+    expect(screen.queryByRole("button", { name: "Edit ports" })).not.toBeInTheDocument()
+  })
+})

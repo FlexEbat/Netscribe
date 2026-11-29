@@ -251,6 +251,53 @@ func (s *Store) DeleteLink(ctx context.Context, id int64) error {
 	return nil
 }
 
+// UpdateLink changes the ports of a link drawn by a person. A nil port stays as it is. The
+// devices cannot change: aDeviceID and bDeviceID, when given, must be the ones the link
+// has (ErrLinkDevices). A link a scan found is ErrNotManual, the same ports as another link
+// of those devices are ErrConflict.
+func (s *Store) UpdateLink(ctx context.Context, id int64, aDeviceID, bDeviceID *int64, aPort, bPort *string) (model.Link, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return model.Link{}, fmt.Errorf("update link: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }() // after Commit this is a no-op
+	q := s.q.WithTx(tx)
+	row, err := q.GetLink(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return model.Link{}, ErrNotFound
+	}
+	if err != nil {
+		return model.Link{}, fmt.Errorf("update link: %w", err)
+	}
+	if row.Source != "manual" {
+		return model.Link{}, ErrNotManual
+	}
+	if (aDeviceID != nil && *aDeviceID != row.ADeviceID) || (bDeviceID != nil && *bDeviceID != row.BDeviceID) {
+		return model.Link{}, model.ErrLinkDevices
+	}
+	newA, newB := row.APort, row.BPort
+	if aPort != nil {
+		newA = *aPort
+	}
+	if bPort != nil {
+		newB = *bPort
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE links SET a_port = ?, b_port = ? WHERE id = ?`, newA, newB, id); err != nil {
+		if isUniqueViolation(err) {
+			return model.Link{}, ErrConflict
+		}
+		return model.Link{}, fmt.Errorf("update link: %w", err)
+	}
+	row, err = q.GetLink(ctx, id)
+	if err != nil {
+		return model.Link{}, fmt.Errorf("update link: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return model.Link{}, fmt.Errorf("update link: %w", err)
+	}
+	return toLink(row)
+}
+
 // ListLinks returns all links, never nil.
 func (s *Store) ListLinks(ctx context.Context) ([]model.Link, error) {
 	rows, err := s.q.ListLinks(ctx)
