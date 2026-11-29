@@ -39,7 +39,8 @@ export function AddDeviceDialog({ onCreated }: AddDeviceDialogProps) {
           submitLabel={t("addDeviceDialog.addDevice")}
           onCancel={() => setOpen(false)}
           onSubmit={async (values) => {
-            const device = await createDevice(values)
+            const { details, ...rest } = values
+            const device = await createDevice({ ...rest, ...details })
             setOpen(false)
             onCreated(device)
           }}

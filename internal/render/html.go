@@ -23,6 +23,7 @@ type htmlDevice struct {
 	Online                             bool
 }
 
+type htmlDetail struct{ Device, Owner, Location, Serial, Warranty, Tags, Fields string }
 type htmlInterface struct{ Device, Name, IP, MAC, State string }
 type htmlService struct{ Device, Port, Proto, Name string }
 type htmlContainer struct{ Host, Name, Image, State, Project, Ports string }
@@ -34,6 +35,7 @@ type htmlView struct {
 	Containers                       int
 	Diagram                          template.HTML
 	DeviceRows                       []htmlDevice
+	DetailRows                       []htmlDetail
 	InterfaceRows                    []htmlInterface
 	ServiceRows                      []htmlService
 	ContainerRows                    []htmlContainer
@@ -71,6 +73,9 @@ func HTML(d Data, now time.Time) ([]byte, error) {
 			Name: names[dev.ID], IP: dash(dev.Addresses()), MAC: dash(dev.MAC), Kind: string(dev.Kind), Vendor: dash(dev.Vendor),
 			State: state(dev.Online), Online: dev.Online,
 		})
+	}
+	for _, r := range detailRows(d.Devices, names) {
+		v.DetailRows = append(v.DetailRows, htmlDetail{r.Device, dash(r.Owner), dash(r.Location), dash(r.Serial), dash(r.Warranty), dash(r.Tags), dash(r.Fields)})
 	}
 	for _, i := range d.Interfaces {
 		v.InterfaceRows = append(v.InterfaceRows, htmlInterface{names[i.DeviceID], i.Name, dash(i.IP), dash(i.MAC), state(i.Up)})

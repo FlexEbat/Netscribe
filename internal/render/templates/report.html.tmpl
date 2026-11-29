@@ -68,6 +68,16 @@
 <p class="empty">There are no devices yet. Run a scan first.</p>
 {{end}}
 
+{{if .DetailRows}}
+<h2>Device details</h2>
+<table>
+<thead><tr><th>Device</th><th>Owner</th><th>Location</th><th>Serial</th><th>Warranty until</th><th>Tags</th><th>Fields</th></tr></thead>
+<tbody>
+{{range .DetailRows}}<tr><td>{{.Device}}</td><td>{{.Owner}}</td><td>{{.Location}}</td><td>{{.Serial}}</td><td>{{.Warranty}}</td><td>{{.Tags}}</td><td>{{.Fields}}</td></tr>
+{{end}}</tbody>
+</table>
+{{end}}
+
 {{if .InterfaceRows}}
 <h2>Interfaces</h2>
 <table>

@@ -184,6 +184,8 @@ export interface DeviceQuery {
   trusted?: boolean
   /** A group id, or "none" for the devices without a group. */
   group?: number | "none"
+  /** Only the devices with this tag. */
+  tag?: string
 }
 
 export function listDevices(query: DeviceQuery = {}): Promise<Device[]> {
@@ -192,6 +194,7 @@ export function listDevices(query: DeviceQuery = {}): Promise<Device[]> {
   if (query.online !== undefined) params.set("online", String(query.online))
   if (query.trusted !== undefined) params.set("trusted", String(query.trusted))
   if (query.group !== undefined) params.set("group", String(query.group))
+  if (query.tag) params.set("tag", query.tag)
   const suffix = params.size > 0 ? `?${params.toString()}` : ""
   return api<{ devices: Device[] }>("GET", `/api/devices${suffix}`).then((body) => body.devices)
 }
@@ -434,7 +437,18 @@ export async function getDevice(id: number): Promise<Device> {
   return (await getDeviceDetail(id)).device
 }
 
-export interface DeviceInput {
+/** What a person writes about a device. Every part is optional in a request. */
+export interface DeviceDetails {
+  owner: string
+  location: string
+  serial: string
+  /** YYYY-MM-DD, or empty. */
+  warrantyUntil: string
+  tags: string[]
+  fields: DeviceField[]
+}
+
+export interface DeviceInput extends Partial<DeviceDetails> {
   label: string
   hostname: string
   notes: string
@@ -451,7 +465,7 @@ export async function createDevice(input: DeviceInput): Promise<Device> {
 }
 
 /** The fields to change; only the version is required. */
-export interface DeviceChanges {
+export interface DeviceChanges extends Partial<DeviceDetails> {
   label?: string
   notes?: string
   kind?: DeviceKind

@@ -103,6 +103,14 @@ export function DevicePanel({
               label: state.device.label,
               notes: state.device.notes,
               kind: state.device.kind,
+              allDetails: {
+                owner: state.device.owner,
+                location: state.device.location,
+                serial: state.device.serial,
+                warrantyUntil: state.device.warrantyUntil,
+                tags: state.device.tags,
+                fields: state.device.fields,
+              },
             }}
             onCancel={() => setEditing(false)}
             onReload={() => setReloads((n) => n + 1)}
@@ -111,6 +119,7 @@ export function DevicePanel({
                 label: values.label,
                 notes: values.notes,
                 kind: values.kind,
+                ...values.details,
                 version: state.device.version,
               })
               setLoaded({
@@ -403,6 +412,16 @@ function Details({ device: d }: { device: Device }) {
     [t("devicePanel.firstSeen"), formatDateTime(d.firstSeenAt)],
     [t("devicePanel.lastSeen"), formatDateTime(d.lastSeenAt)],
   ]
+  // What a person wrote: shown only where something was written.
+  const written: [string, string][] = [
+    [t("devicePanel.owner"), d.owner],
+    [t("devicePanel.location"), d.location],
+    [t("devicePanel.serial"), d.serial],
+    [t("devicePanel.warrantyUntil"), d.warrantyUntil],
+    [t("devicePanel.tags"), d.tags.join(", ")],
+    ...d.fields.map((f): [string, string] => [f.name, f.value]),
+  ]
+  for (const [name, value] of written) if (value !== "") rows.push([name, value])
   return (
     <dl className="grid grid-cols-[7rem_1fr] gap-x-3 gap-y-2 text-sm">
       {rows.map(([name, value]) => (

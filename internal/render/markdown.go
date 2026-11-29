@@ -103,6 +103,15 @@ func Markdown(d Data, now time.Time) []byte {
 	}
 	mdTable(&b, []string{"Name", "IP", "MAC", "Kind", "Vendor", "State"}, rows)
 
+	if details := detailRows(d.Devices, names); len(details) > 0 {
+		b.WriteString("## Device details\n\n")
+		rows = rows[:0]
+		for _, r := range details {
+			rows = append(rows, []string{mdCell(r.Device), mdOrDash(r.Owner), mdOrDash(r.Location), mdOrDash(r.Serial), mdOrDash(r.Warranty), mdOrDash(r.Tags), mdOrDash(r.Fields)})
+		}
+		mdTable(&b, []string{"Device", "Owner", "Location", "Serial", "Warranty until", "Tags", "Fields"}, rows)
+	}
+
 	if len(d.Interfaces) > 0 {
 		b.WriteString("## Interfaces\n\n")
 		rows = rows[:0]

@@ -232,3 +232,31 @@ func changeLabel(kind string) string {
 	}
 	return kind
 }
+
+// detailRow is what a person wrote about one device, as plain text.
+type detailRow struct{ Device, Owner, Location, Serial, Warranty, Tags, Fields string }
+
+// hasDetails says whether a device carries anything a person wrote about it.
+func hasDetails(d model.Device) bool {
+	return d.Owner != "" || d.Location != "" || d.Serial != "" || d.WarrantyUntil != "" || len(d.Tags) > 0 || len(d.Fields) > 0
+}
+
+// detailRows lists the devices that have details, in the order of the devices. A device
+// without any is not listed, and with no such device the section is left out.
+func detailRows(devices []model.Device, names map[int64]string) []detailRow {
+	var rows []detailRow
+	for _, dev := range devices {
+		if !hasDetails(dev) {
+			continue
+		}
+		fields := make([]string, 0, len(dev.Fields))
+		for _, f := range dev.Fields {
+			fields = append(fields, f.Name+": "+f.Value)
+		}
+		rows = append(rows, detailRow{
+			Device: names[dev.ID], Owner: dev.Owner, Location: dev.Location, Serial: dev.Serial,
+			Warranty: dev.WarrantyUntil, Tags: strings.Join(dev.Tags, ", "), Fields: strings.Join(fields, "; "),
+		})
+	}
+	return rows
+}

@@ -72,6 +72,7 @@ export function Inventory() {
     const v = params.get("group")
     return v === "none" || (v !== null && /^[1-9][0-9]*$/.test(v)) ? v : "all"
   })
+  const [tagFilter, setTagFilter] = useState(() => params.get("tag") ?? "")
   const [groups, setGroups] = useState<Group[]>([])
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [state, setState] = useState<State>({ status: "loading" })
@@ -128,7 +129,7 @@ export function Inventory() {
     const trusted = trust === "all" ? undefined : trust === "trusted"
     const group =
       groupFilter === "all" ? undefined : groupFilter === "none" ? "none" : Number(groupFilter)
-    listDevices({ q: search.trim(), online, trusted, group })
+    listDevices({ q: search.trim(), online, trusted, group, tag: tagFilter.trim().toLowerCase() })
       .then((devices) => {
         if (!cancelled) setState({ status: "ready", devices: sortByIp(devices) })
       })
@@ -138,7 +139,7 @@ export function Inventory() {
     return () => {
       cancelled = true
     }
-  }, [search, filter, trust, groupFilter, refresh])
+  }, [search, filter, trust, groupFilter, tagFilter, refresh])
 
   useEffect(() => {
     let cancelled = false
@@ -192,10 +193,15 @@ export function Inventory() {
     if (filter !== "all") p.set("status", filter)
     if (trust !== "all") p.set("trust", trust)
     if (groupFilter !== "all") p.set("group", groupFilter)
+    if (tagFilter.trim() !== "") p.set("tag", tagFilter.trim().toLowerCase())
     return p.toString()
   })()
   const filtering =
-    search.trim() !== "" || filter !== "all" || trust !== "all" || groupFilter !== "all"
+    search.trim() !== "" ||
+    filter !== "all" ||
+    trust !== "all" ||
+    groupFilter !== "all" ||
+    tagFilter.trim() !== ""
 
   return (
     <div className="flex flex-col gap-4">
@@ -264,6 +270,14 @@ export function Inventory() {
             </option>
           ))}
         </select>
+        <Input
+          type="search"
+          aria-label={t("inventory.filterByTag")}
+          placeholder={t("inventory.tag")}
+          className="w-32"
+          value={tagFilter}
+          onChange={(e) => setTagFilter(e.target.value)}
+        />
         <SavedFilters
           page="inventory"
           current={currentFilter}
@@ -276,6 +290,7 @@ export function Inventory() {
             const trusted = p.get("trust")
             setTrust(trusted === "unknown" || trusted === "trusted" ? trusted : "all")
             setGroupFilter(p.get("group") ?? "all")
+            setTagFilter(p.get("tag") ?? "")
           }}
         />
       </div>
