@@ -68,6 +68,8 @@ var routeDocs = map[string]RouteDoc{
 	"PATCH /api/devices/{id}":         {Summary: "Changes the name, kind, notes, trust or group of a device."},
 	"DELETE /api/devices/{id}":        {Summary: "Deletes a device."},
 	"POST /api/devices/{id}/merge":    {Summary: "Merges the device into another one: what hangs on it moves, its MAC and addresses are kept."},
+	"PATCH /api/links/{id}":           {Summary: "Changes the ports of a link drawn by hand. Its devices cannot change."},
+	"POST /api/scans/{id}/cancel":     {Summary: "Stops the running scan: it ends as cancelled and nothing it found is applied."},
 	"POST /api/devices/bulk":          {Summary: "Changes up to 200 devices at once.", Query: []string{"dryRun: true to only say what would change"}},
 	"POST /api/devices/import":        {Summary: "Imports devices from CSV."},
 	"PUT /api/devices/{id}/position":  {Summary: "Saves where a device sits on the topology canvas."},

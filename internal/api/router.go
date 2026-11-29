@@ -82,6 +82,13 @@ type NmapScanner interface {
 	StartWithNmap() (model.Scan, error)
 }
 
+// ScanCanceller is a Scanner that can stop the scan that runs. Cancel returns
+// collector.ErrNotRunning when that scan is not the one that runs.
+type ScanCanceller interface {
+	Scanner
+	Cancel(id int64) error
+}
+
 // DeviceIdentifier asks nmap about one device in the background. Identify returns at once:
 // model.ErrNotFound for an unknown device, collector.ErrBusy while a scan or another
 // identification runs, collector.ErrNmapUnavailable, collector.ErrNoAddress or collector.ErrOutOfScope
@@ -350,6 +357,7 @@ func (s *server) routes() []Route {
 			route(http.MethodPatch, "/api/groups/{id}", model.PermDevicesWrite, s.updateGroup),
 			route(http.MethodDelete, "/api/groups/{id}", model.PermDevicesWrite, s.deleteGroup),
 			route(http.MethodDelete, "/api/devices/{id}", model.PermDevicesWrite, s.deleteDevice),
+			route(http.MethodPatch, "/api/links/{id}", model.PermDevicesWrite, s.updateLink),
 			route(http.MethodPost, "/api/devices/{id}/merge", model.PermDevicesWrite, s.mergeDevice),
 			route(http.MethodPost, "/api/links", model.PermDevicesWrite, s.createLink),
 			route(http.MethodDelete, "/api/links/{id}", model.PermDevicesWrite, s.deleteLink),
@@ -360,7 +368,9 @@ func (s *server) routes() []Route {
 			route(http.MethodGet, "/api/scans/{id}", model.PermTopologyRead, s.getScan),
 		)
 		if s.scanner != nil {
-			table = append(table, route(http.MethodPost, "/api/scans", model.PermScansRun, s.startScan))
+			table = append(table,
+				route(http.MethodPost, "/api/scans", model.PermScansRun, s.startScan),
+				route(http.MethodPost, "/api/scans/{id}/cancel", model.PermScansRun, s.cancelScan))
 		}
 		if s.nmap != nil {
 			table = append(table, route(http.MethodGet, "/api/nmap", model.PermScansRun, s.getNmap))

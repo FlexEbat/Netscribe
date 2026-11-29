@@ -405,6 +405,13 @@ export const serverRu: Record<string, string> = {
   "the link was found by a scan, not drawn by hand":
     "связь найдена сканированием, а не нарисована вручную",
   "the record was changed by someone else": "запись изменил кто-то другой",
+  "the scan is not running": "сканирование не выполняется",
+  "this scanner cannot be stopped": "это сканирование нельзя остановить",
+  "the devices of a link cannot be changed": "устройства связи изменить нельзя",
+  "Changes the ports of a link drawn by hand. Its devices cannot change.":
+    "Меняет порты связи, нарисованной вручную. Устройства связи менять нельзя.",
+  "Stops the running scan: it ends as cancelled and nothing it found is applied.":
+    "Останавливает идущее сканирование: оно завершается как отменённое, найденное не применяется.",
   "one of the devices was changed by someone else": "одно из устройств изменил кто-то другой",
   "a device cannot be merged into itself": "устройство нельзя объединить с самим собой",
   "the device to merge into does not exist": "устройства, с которым нужно объединить, нет",

@@ -356,6 +356,9 @@ func (s scanStarter) Start() (model.Scan, error) {
 	return s.scanner.Start(s.ctx, targets)
 }
 
+// Cancel stops the scan id when it is the one that runs.
+func (s scanStarter) Cancel(id int64) error { return s.scanner.Cancel(id) }
+
 // StartWithNmap is Start with nmap switched on for this scan.
 func (s scanStarter) StartWithNmap() (model.Scan, error) {
 	targets, err := configuredTargets(s.config())

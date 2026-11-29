@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
 import { getOverview, type Overview as OverviewData } from "@/api/client"
 import { openEvents } from "@/api/events"
+import { CancelScanButton } from "@/components/CancelScanButton"
 import { EmptyState } from "@/components/EmptyState"
 import { Alert } from "@/components/ui/alert"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -171,12 +172,15 @@ function Body({ state }: { state: State }) {
                     ? "overview.lastStarted"
                     : lastScan.status === "failed"
                       ? "overview.lastFailed"
-                      : "overview.lastFinished",
+                      : lastScan.status === "cancelled"
+                        ? "overview.lastCancelled"
+                        : "overview.lastFinished",
                   { when: formatDateTime(lastScan.finishedAt ?? lastScan.startedAt) },
                 )}
           </CardDescription>
         </CardHeader>
-        <CardContent className="text-sm">
+        <CardContent className="flex flex-col gap-3 text-sm">
+          {lastScan?.status === "running" ? <CancelScanButton scanId={lastScan.id} /> : null}
           {recentScans.total === 0
             ? t("overview.noneFinished")
             : recentScans.failed === 0

@@ -49,6 +49,13 @@ type Scanner struct {
 	events    Publisher
 	busy      atomic.Bool
 
+	// The scan that runs and how to stop it. userCancelled says that a person stopped it,
+	// which ends it as cancelled and not as failed.
+	runMu         sync.Mutex
+	runID         int64
+	runCancel     context.CancelFunc
+	userCancelled bool
+
 	// cfg is the config in force, SetConfig replaces it while the server runs. A scan
 	// copies it into scanCfg when it takes the scan slot and keeps that copy to the end,
 	// so a reload never changes a running scan.
@@ -129,6 +136,9 @@ func NewScanner(store ScanStore, cfg config.Config, log *slog.Logger) *Scanner {
 
 // ErrBusy means another scan is running: one scan at a time (section 9.6 of the spec).
 var ErrBusy = errors.New("a scan is already running")
+
+// ErrNotRunning means the scan that was asked to stop is not the one that runs.
+var ErrNotRunning = errors.New("the scan is not running")
 
 // ErrNoTargets means there is nothing to scan: no targets are configured.
 var ErrNoTargets = errors.New("no scan targets")
@@ -234,7 +244,46 @@ func (s *Scanner) Run(ctx context.Context, targets []netip.Prefix) (model.Scan, 
 		return model.Scan{}, err
 	}
 	defer s.busy.Store(false)
-	return s.execute(ctx, scan, targets)
+	rctx, stop := s.track(ctx, scan.ID)
+	defer stop()
+	return s.execute(rctx, scan, targets)
+}
+
+// track makes the scan stoppable by Cancel. The returned stop ends the tracking.
+func (s *Scanner) track(ctx context.Context, id int64) (context.Context, func()) {
+	rctx, cancel := context.WithCancel(ctx)
+	s.runMu.Lock()
+	s.runID, s.runCancel, s.userCancelled = id, cancel, false
+	s.runMu.Unlock()
+	return rctx, func() {
+		s.runMu.Lock()
+		if s.runID == id {
+			s.runID, s.runCancel, s.userCancelled = 0, nil, false
+		}
+		s.runMu.Unlock()
+		cancel()
+	}
+}
+
+// Cancel ends the running scan id: nothing it found is applied and the scan row gets the
+// status cancelled. ErrNotRunning means that scan is not the one that runs.
+func (s *Scanner) Cancel(id int64) error {
+	s.runMu.Lock()
+	defer s.runMu.Unlock()
+	if s.runID == 0 || s.runID != id || s.runCancel == nil {
+		return ErrNotRunning
+	}
+	s.userCancelled = true
+	s.runCancel()
+	return nil
+}
+
+// cancelledByPerson says whether the scan id was stopped by Cancel and not by the end of
+// the server.
+func (s *Scanner) cancelledByPerson(id int64) bool {
+	s.runMu.Lock()
+	defer s.runMu.Unlock()
+	return s.runID == id && s.userCancelled
 }
 
 // Start records the scan and returns it while the scan continues in the background
@@ -255,18 +304,20 @@ func (s *Scanner) start(ctx context.Context, targets []netip.Prefix, withNmap, s
 	if err != nil {
 		return model.Scan{}, err
 	}
+	rctx, stop := s.track(ctx, scan.ID)
 	go func() {
 		defer s.busy.Store(false)
+		defer stop()
 		defer func() {
 			// Collectors are guarded one by one, this catches the rest of a scan. Without
 			// it a bug would end the process and leave the scan row running.
 			if r := recover(); r != nil {
 				s.log.Error("scan panicked", "scan", scan.ID, "panic", r, "stack", string(debug.Stack()))
-				_, _ = s.fail(ctx, scan.ID, fmt.Errorf("internal error: %v", r))
+				_, _ = s.fail(rctx, scan.ID, fmt.Errorf("internal error: %v", r))
 			}
 		}()
 		// execute records its own failure in the log and in the scan row.
-		if _, err := s.execute(ctx, scan, targets); err != nil && scheduled && ctx.Err() == nil {
+		if _, err := s.execute(rctx, scan, targets); err != nil && scheduled && rctx.Err() == nil {
 			select {
 			case s.failed <- struct{}{}:
 			default: // a retry is already waiting
@@ -612,6 +663,9 @@ func mergePorts(a, b []int) []int {
 // fail records the failure with a context that survives cancellation, because
 // the usual reason to land here is that ctx was canceled.
 func (s *Scanner) fail(ctx context.Context, id int64, cause error) (model.Scan, error) {
+	if s.cancelledByPerson(id) {
+		return s.cancelled(ctx, id, cause)
+	}
 	msg := cause.Error()
 	if errors.Is(cause, context.Canceled) {
 		msg = "canceled"
@@ -623,6 +677,24 @@ func (s *Scanner) fail(ctx context.Context, id int64, cause error) (model.Scan, 
 		return model.Scan{}, cause
 	}
 	s.log.Warn("scan failed", "scan", id, "reason", msg)
+	final, err := s.store.GetScan(fctx, id)
+	if err != nil {
+		return model.Scan{}, cause
+	}
+	s.publish("scan.finished", final)
+	return final, cause
+}
+
+// cancelled ends a scan a person stopped. It is not a failure: nothing was applied, so the
+// devices and their missed_scans stay as they were, and nobody is told the scan failed.
+func (s *Scanner) cancelled(ctx context.Context, id int64, cause error) (model.Scan, error) {
+	fctx, cancel := detached(ctx)
+	defer cancel()
+	if err := s.store.FinishScan(fctx, id, "cancelled", ""); err != nil {
+		s.log.Error("record cancelled scan", "scan", id, "err", err)
+		return model.Scan{}, cause
+	}
+	s.log.Info("scan cancelled", "scan", id)
 	final, err := s.store.GetScan(fctx, id)
 	if err != nil {
 		return model.Scan{}, cause

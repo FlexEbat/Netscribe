@@ -199,7 +199,7 @@ export function listDevices(query: DeviceQuery = {}): Promise<Device[]> {
   return api<{ devices: Device[] }>("GET", `/api/devices${suffix}`).then((body) => body.devices)
 }
 
-export type ScanStatus = "running" | "done" | "failed"
+export type ScanStatus = "running" | "done" | "failed" | "cancelled"
 
 export interface Scan {
   id: number
@@ -219,6 +219,11 @@ export async function listScans(): Promise<Scan[]> {
 }
 
 /** Starts a scan. With nmap true the scan runs nmap for devices nothing else could type. */
+/** Stops the running scan: it ends as cancelled and nothing it found is applied. */
+export async function cancelScan(id: number): Promise<void> {
+  await api("POST", `/api/scans/${id}/cancel`)
+}
+
 export function startScan(nmap = false): Promise<Scan> {
   return api<Scan>("POST", "/api/scans", nmap ? { body: { nmap: true } } : {})
 }
@@ -501,6 +506,15 @@ export interface LinkInput {
 
 export async function createLink(input: LinkInput): Promise<Link> {
   const body = await api<{ link: Link }>("POST", "/api/links", { body: input })
+  return body.link
+}
+
+/** Changes the ports of a link drawn by hand. A port that is left out stays as it is. */
+export async function updateLink(
+  id: number,
+  ports: { aPort?: string; bPort?: string },
+): Promise<Link> {
+  const body = await api<{ link: Link }>("PATCH", `/api/links/${id}`, { body: ports })
   return body.link
 }
 

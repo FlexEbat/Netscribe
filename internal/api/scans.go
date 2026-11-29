@@ -67,6 +67,37 @@ func (s *server) startScan(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusAccepted, scan)
 }
 
+// cancelScan answers POST /api/scans/{id}/cancel with 202 and the scan: the running scan is
+// told to stop, and ends as cancelled with nothing applied. 409 for a scan that is not
+// running, 404 for one that does not exist.
+func (s *server) cancelScan(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || id < 1 {
+		writeError(w, http.StatusNotFound, "not found")
+		return
+	}
+	scan, err := s.repo.GetScan(r.Context(), id)
+	if errors.Is(err, model.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "not found")
+		return
+	}
+	if err != nil {
+		s.internalError(w, "cancel scan", err)
+		return
+	}
+	c, ok := s.scanner.(ScanCanceller)
+	if !ok {
+		writeError(w, http.StatusBadRequest, "this scanner cannot be stopped")
+		return
+	}
+	if scan.Status != "running" || errors.Is(c.Cancel(id), collector.ErrNotRunning) {
+		writeError(w, http.StatusConflict, "the scan is not running")
+		return
+	}
+	s.record(r, "scan_cancel", "ok", "scan "+strconv.FormatInt(id, 10))
+	writeJSON(w, http.StatusAccepted, scan)
+}
+
 // getScan answers GET /api/scans/{id}. A malformed id is a missing scan: section 7.2 of
 // the spec wants 404 there, not 400.
 func (s *server) getScan(w http.ResponseWriter, r *http.Request) {
