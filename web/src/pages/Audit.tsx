@@ -35,6 +35,7 @@ const actions = [
   "device_create",
   "device_edit",
   "device_delete",
+  "device_merge",
   "link_create",
   "link_delete",
   "export",

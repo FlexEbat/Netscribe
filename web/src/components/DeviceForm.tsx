@@ -42,7 +42,7 @@ interface DeviceFormProps {
 const kinds = Object.keys(kindLabels) as DeviceKind[]
 const maxLabel = 100
 const maxNotes = 2000
-const maxFields = 20
+const maxFields = 10
 
 /** "a, B ,,c" is the tags a, b and c. The server lowers the case and sorts them. */
 export function parseTags(text: string): string[] {
@@ -212,7 +212,7 @@ export function DeviceForm({
           <Input
             id={`${id}-owner`}
             value={owner}
-            maxLength={200}
+            maxLength={100}
             onChange={(e) => setOwner(e.target.value)}
           />
         </div>
@@ -221,7 +221,7 @@ export function DeviceForm({
           <Input
             id={`${id}-location`}
             value={location}
-            maxLength={200}
+            maxLength={100}
             onChange={(e) => setLocation(e.target.value)}
           />
         </div>
@@ -230,7 +230,7 @@ export function DeviceForm({
           <Input
             id={`${id}-serial`}
             value={serial}
-            maxLength={200}
+            maxLength={64}
             onChange={(e) => setSerial(e.target.value)}
           />
         </div>
@@ -261,7 +261,7 @@ export function DeviceForm({
               aria-label={t("deviceForm.fieldName")}
               placeholder={t("deviceForm.fieldName")}
               value={f.name}
-              maxLength={100}
+              maxLength={30}
               onChange={(e) =>
                 setFields((all) =>
                   all.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)),
@@ -272,7 +272,7 @@ export function DeviceForm({
               aria-label={t("deviceForm.fieldValue")}
               placeholder={t("deviceForm.fieldValue")}
               value={f.value}
-              maxLength={500}
+              maxLength={200}
               onChange={(e) =>
                 setFields((all) =>
                   all.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)),

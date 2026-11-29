@@ -350,6 +350,7 @@ func (s *server) routes() []Route {
 			route(http.MethodPatch, "/api/groups/{id}", model.PermDevicesWrite, s.updateGroup),
 			route(http.MethodDelete, "/api/groups/{id}", model.PermDevicesWrite, s.deleteGroup),
 			route(http.MethodDelete, "/api/devices/{id}", model.PermDevicesWrite, s.deleteDevice),
+			route(http.MethodPost, "/api/devices/{id}/merge", model.PermDevicesWrite, s.mergeDevice),
 			route(http.MethodPost, "/api/links", model.PermDevicesWrite, s.createLink),
 			route(http.MethodDelete, "/api/links/{id}", model.PermDevicesWrite, s.deleteLink),
 			route(http.MethodPut, "/api/devices/{id}/position", model.PermDevicesWrite, s.setPosition),

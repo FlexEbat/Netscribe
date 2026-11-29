@@ -480,6 +480,14 @@ export async function updateDevice(id: number, changes: DeviceChanges): Promise<
   return body.device
 }
 
+/** Makes the device `id` part of `into` and removes it. Both versions are the ones the person saw. */
+export async function mergeDevice(id: number, version: number, into: Device): Promise<Device> {
+  const body = await api<{ device: Device }>("POST", `/api/devices/${id}/merge`, {
+    body: { intoId: into.id, version, intoVersion: into.version },
+  })
+  return body.device
+}
+
 export function deleteDevice(id: number): Promise<void> {
   return api("DELETE", `/api/devices/${id}`)
 }
