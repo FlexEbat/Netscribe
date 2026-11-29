@@ -81,6 +81,12 @@ func Drawio(d Data) []byte {
 		if addr := dev.Address(); addr != "" && addr != label {
 			label += "\n" + addr
 		}
+		if dev.Owner != "" {
+			label += "\n" + dev.Owner
+		}
+		if dev.Location != "" {
+			label += "\n" + dev.Location
+		}
 		var x, y float64
 		if dev.X != nil && dev.Y != nil {
 			x, y = *dev.X, *dev.Y

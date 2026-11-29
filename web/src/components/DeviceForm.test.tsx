@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 import { ApiError } from "@/api/client"
-import { DeviceForm } from "@/components/DeviceForm"
+import { DeviceForm, parseTags } from "@/components/DeviceForm"
 
 function form(
   mode: "create" | "edit",
@@ -88,5 +88,58 @@ describe("DeviceForm", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("ip is not an address")
     await userEvent.click(screen.getByRole("button", { name: "Save" }))
     expect(await screen.findByText(/could not be saved/)).toBeInTheDocument()
+  })
+})
+
+describe("DeviceForm details", () => {
+  it("splits the tags at commas and drops the blank ones", () => {
+    expect(parseTags(" Core, lobby ,, a;b ")).toEqual(["Core", "lobby", "a", "b"])
+    expect(parseTags("")).toEqual([])
+  })
+
+  it("sends the details a person filled in when creating", async () => {
+    const { onSubmit } = form("create")
+    await userEvent.type(screen.getByLabelText("Owner"), " Anna ")
+    await userEvent.type(screen.getByLabelText("Tags"), "core, lobby")
+    await userEvent.click(screen.getByRole("button", { name: "Add a field" }))
+    await userEvent.type(screen.getByLabelText("Field name"), "VLAN")
+    await userEvent.type(screen.getByLabelText("Value"), "10")
+    await userEvent.click(screen.getByRole("button", { name: "Save" }))
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        details: {
+          owner: "Anna",
+          tags: ["core", "lobby"],
+          fields: [{ name: "VLAN", value: "10" }],
+        },
+      }),
+    )
+  })
+
+  it("sends only what changed when editing, and an empty value clears a detail", async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    render(
+      <DeviceForm
+        mode="edit"
+        initial={{
+          label: "old",
+          allDetails: { owner: "Anna", location: "Rack 2", tags: ["core"], fields: [] },
+        }}
+        submitLabel="Save"
+        onSubmit={onSubmit}
+        onCancel={vi.fn()}
+      />,
+    )
+    expect(screen.getByLabelText("Owner")).toHaveValue("Anna")
+    expect(screen.getByLabelText("Tags")).toHaveValue("core")
+    await userEvent.clear(screen.getByLabelText("Owner"))
+    await userEvent.click(screen.getByRole("button", { name: "Save" }))
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ details: { owner: "" } }))
+  })
+
+  it("leaves the details out of the values when nothing changed", async () => {
+    const { onSubmit } = form("edit")
+    await userEvent.click(screen.getByRole("button", { name: "Save" }))
+    expect(onSubmit.mock.calls[0]?.[0]).not.toHaveProperty("details")
   })
 })

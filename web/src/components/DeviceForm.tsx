@@ -1,5 +1,5 @@
 import { useId, useState } from "react"
-import { ApiError, type DeviceKind } from "@/api/client"
+import { ApiError, type DeviceDetails, type DeviceKind } from "@/api/client"
 import { Alert } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -24,12 +24,14 @@ export interface DeviceFormValues {
   /** Typed only in create mode; left out of the request while the field is untouched. */
   ip6?: string
   mac: string
+  /** Only the details a person changed (all that are filled in, when creating). */
+  details?: Partial<DeviceDetails>
 }
 
 interface DeviceFormProps {
   /** In edit mode the address cannot be changed: it belongs to the device that scans find. */
   mode: "create" | "edit"
-  initial?: Partial<DeviceFormValues>
+  initial?: Partial<DeviceFormValues> & { allDetails?: Partial<DeviceDetails> }
   submitLabel: string
   onSubmit: (values: DeviceFormValues) => Promise<void>
   onCancel: () => void
@@ -40,6 +42,19 @@ interface DeviceFormProps {
 const kinds = Object.keys(kindLabels) as DeviceKind[]
 const maxLabel = 100
 const maxNotes = 2000
+const maxFields = 20
+
+/** "a, B ,,c" is the tags a, b and c. The server lowers the case and sorts them. */
+export function parseTags(text: string): string[] {
+  return text
+    .split(/[,;]/)
+    .map((tag) => tag.trim())
+    .filter((tag) => tag !== "")
+}
+
+function sameList(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((x, i) => x === b[i])
+}
 
 export function DeviceForm({
   mode,
@@ -58,6 +73,13 @@ export function DeviceForm({
     ip: initial?.ip ?? "",
     mac: initial?.mac ?? "",
   })
+  const was = initial?.allDetails
+  const [owner, setOwner] = useState(was?.owner ?? "")
+  const [location, setLocation] = useState(was?.location ?? "")
+  const [serial, setSerial] = useState(was?.serial ?? "")
+  const [warranty, setWarranty] = useState(was?.warrantyUntil ?? "")
+  const [tagsText, setTagsText] = useState((was?.tags ?? []).join(", "))
+  const [fields, setFields] = useState(was?.fields ?? [])
   const [error, setError] = useState("")
   const [conflict, setConflict] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -71,7 +93,24 @@ export function DeviceForm({
     setConflict(false)
     setSaving(true)
     try {
-      await onSubmit(values)
+      // Only what changed goes into the request, so a form that left the details alone
+      // never touches them.
+      const details: Partial<DeviceDetails> = {}
+      if (owner.trim() !== (was?.owner ?? "")) details.owner = owner.trim()
+      if (location.trim() !== (was?.location ?? "")) details.location = location.trim()
+      if (serial.trim() !== (was?.serial ?? "")) details.serial = serial.trim()
+      if (warranty !== (was?.warrantyUntil ?? "")) details.warrantyUntil = warranty
+      const tags = parseTags(tagsText)
+      if (!sameList(tags, was?.tags ?? [])) details.tags = tags
+      const kept = fields.filter((f) => f.name.trim() !== "" || f.value.trim() !== "")
+      const before = was?.fields ?? []
+      if (
+        kept.length !== before.length ||
+        kept.some((f, i) => f.name !== before[i]?.name || f.value !== before[i]?.value)
+      ) {
+        details.fields = kept.map((f) => ({ name: f.name.trim(), value: f.value.trim() }))
+      }
+      await onSubmit(Object.keys(details).length > 0 ? { ...values, details } : values)
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) {
         setConflict(true)
@@ -167,6 +206,101 @@ export function DeviceForm({
           </div>
         </div>
       ) : null}
+      <div className="grid grid-cols-2 gap-3">
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={`${id}-owner`}>{t("deviceForm.owner")}</Label>
+          <Input
+            id={`${id}-owner`}
+            value={owner}
+            maxLength={200}
+            onChange={(e) => setOwner(e.target.value)}
+          />
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={`${id}-location`}>{t("deviceForm.location")}</Label>
+          <Input
+            id={`${id}-location`}
+            value={location}
+            maxLength={200}
+            onChange={(e) => setLocation(e.target.value)}
+          />
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={`${id}-serial`}>{t("deviceForm.serial")}</Label>
+          <Input
+            id={`${id}-serial`}
+            value={serial}
+            maxLength={200}
+            onChange={(e) => setSerial(e.target.value)}
+          />
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={`${id}-warranty`}>{t("deviceForm.warrantyUntil")}</Label>
+          <Input
+            id={`${id}-warranty`}
+            type="date"
+            value={warranty}
+            onChange={(e) => setWarranty(e.target.value)}
+          />
+        </div>
+      </div>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor={`${id}-tags`}>{t("deviceForm.tags")}</Label>
+        <Input
+          id={`${id}-tags`}
+          value={tagsText}
+          placeholder={t("deviceForm.tagsHint")}
+          onChange={(e) => setTagsText(e.target.value)}
+        />
+      </div>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="text-sm font-medium">{t("deviceForm.fields")}</legend>
+        {fields.map((f, i) => (
+          <div key={i} className="flex gap-2">
+            <Input
+              aria-label={t("deviceForm.fieldName")}
+              placeholder={t("deviceForm.fieldName")}
+              value={f.name}
+              maxLength={100}
+              onChange={(e) =>
+                setFields((all) =>
+                  all.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)),
+                )
+              }
+            />
+            <Input
+              aria-label={t("deviceForm.fieldValue")}
+              placeholder={t("deviceForm.fieldValue")}
+              value={f.value}
+              maxLength={500}
+              onChange={(e) =>
+                setFields((all) =>
+                  all.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)),
+                )
+              }
+            />
+            <Button
+              type="button"
+              variant="outline"
+              aria-label={t("deviceForm.removeField")}
+              onClick={() => setFields((all) => all.filter((_, j) => j !== i))}
+            >
+              ×
+            </Button>
+          </div>
+        ))}
+        {fields.length < maxFields ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="self-start"
+            onClick={() => setFields((all) => [...all, { name: "", value: "" }])}
+          >
+            {t("deviceForm.addField")}
+          </Button>
+        ) : null}
+      </fieldset>
       <div className="flex flex-col gap-2">
         <Label htmlFor={`${id}-notes`}>{t("deviceForm.notes")}</Label>
         <Textarea
