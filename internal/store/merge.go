@@ -136,9 +136,14 @@ func (s *Store) MergeDevices(ctx context.Context, id, intoID, version, intoVersi
 
 	// What hangs on the device. A row the target already has is left where it is and goes
 	// with the device that disappears.
-	for _, table := range []string{"interfaces", "services", "device_presence", "containers"} {
-		if _, err := tx.ExecContext(ctx, `UPDATE OR IGNORE `+table+` SET device_id = ? WHERE device_id = ?`, intoID, id); err != nil {
-			return model.Device{}, fmt.Errorf("merge devices: %s: %w", table, err)
+	for _, move := range []struct{ table, query string }{
+		{"interfaces", `UPDATE OR IGNORE interfaces SET device_id = ? WHERE device_id = ?`},
+		{"services", `UPDATE OR IGNORE services SET device_id = ? WHERE device_id = ?`},
+		{"device_presence", `UPDATE OR IGNORE device_presence SET device_id = ? WHERE device_id = ?`},
+		{"containers", `UPDATE containers SET device_id = ? WHERE device_id = ?`},
+	} {
+		if _, err := tx.ExecContext(ctx, move.query, intoID, id); err != nil {
+			return model.Device{}, fmt.Errorf("merge devices: %s: %w", move.table, err)
 		}
 	}
 	if err := moveLinks(ctx, tx, id, intoID); err != nil {
