@@ -89,6 +89,11 @@ type Device struct {
 	WarrantyUntil string
 }
 
+type DeviceAlias struct {
+	Value    string
+	DeviceID int64
+}
+
 type DeviceField struct {
 	DeviceID int64
 	Name     string

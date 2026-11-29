@@ -56,11 +56,12 @@ type Repo interface {
 	BulkEdit(ctx context.Context, ids []int64, c BulkChange, userID int64) (int, error)            // ErrNotFound, ErrNoSuchGroup
 	ImportDevices(ctx context.Context, items []ImportItem, dryRun bool, userID int64) (int, error) // *ImportConflict
 
-	CreateDevice(ctx context.Context, in model.ManualDevice, userID int64) (model.Device, error)        // ErrConflict
-	UpdateDevice(ctx context.Context, id int64, e model.DeviceEdit, userID int64) (model.Device, error) // ErrNotFound, ErrVersionConflict
-	DeleteDevice(ctx context.Context, id int64) error                                                   // ErrNotFound
-	CreateLink(ctx context.Context, in model.ManualLink) (model.Link, error)                            // ErrNotFound, ErrConflict
-	DeleteLink(ctx context.Context, id int64) error                                                     // ErrNotFound, ErrNotManual
+	CreateDevice(ctx context.Context, in model.ManualDevice, userID int64) (model.Device, error)            // ErrConflict
+	UpdateDevice(ctx context.Context, id int64, e model.DeviceEdit, userID int64) (model.Device, error)     // ErrNotFound, ErrVersionConflict
+	DeleteDevice(ctx context.Context, id int64) error                                                       // ErrNotFound
+	MergeDevices(ctx context.Context, id, intoID, version, intoVersion, userID int64) (model.Device, error) // ErrNotFound, ErrMergeSelf, ErrMergeTarget, ErrMergeHost, ErrVersionConflict, ErrTooManyTags, ErrTooManyFields
+	CreateLink(ctx context.Context, in model.ManualLink) (model.Link, error)                                // ErrNotFound, ErrConflict
+	DeleteLink(ctx context.Context, id int64) error                                                         // ErrNotFound, ErrNotManual
 
 	StartScan(ctx context.Context, target string) (model.Scan, error)
 	FinishScan(ctx context.Context, id int64, status, errMsg string) error

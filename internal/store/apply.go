@@ -235,6 +235,13 @@ func mergeDevice(ctx context.Context, q *dbgen.Queries, in model.DeviceInput, ts
 		// A name from mDNS only fills an empty hostname, it never replaces a known one.
 		hostname = firstNonEmpty(cur.Hostname, in.Hostname)
 	}
+	// A device found by an alias keeps its own MAC and addresses: what the scan saw is what
+	// a merged device used to have, and taking it over would make the next scan miss.
+	byAlias := (mac != "" && cur.Mac != "" && cur.Mac != mac) ||
+		(mac == "" && ip != "" && cur.Ip != "" && cur.Ip != ip)
+	if byAlias {
+		mac, ip, ip6 = "", "", ""
+	}
 	if ip6 != "" {
 		// An address that moved to this device is no longer on the one that had it.
 		if err := q.ClearIP6Elsewhere(ctx, dbgen.ClearIP6ElsewhereParams{Ip6: ip6, ID: cur.ID}); err != nil {
@@ -318,6 +325,25 @@ func findDevice6(ctx context.Context, q *dbgen.Queries, mac, ip, ip6 string) (db
 		if !errors.Is(err, sql.ErrNoRows) {
 			return dbgen.Device{}, false, fmt.Errorf("find device: %w", err)
 		}
+	}
+	// Last of all, what a merged device used to be called: its MAC and addresses now belong
+	// to the device it was merged into.
+	for _, alias := range []string{mac, ip, ip6} {
+		if alias == "" {
+			continue
+		}
+		id, err := q.GetDeviceAlias(ctx, alias)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return dbgen.Device{}, false, fmt.Errorf("find device by alias: %w", err)
+		}
+		d, err := q.GetDeviceByID(ctx, id)
+		if err != nil {
+			return dbgen.Device{}, false, fmt.Errorf("find device by alias: %w", err)
+		}
+		return d, true, nil
 	}
 	return dbgen.Device{}, false, nil
 }

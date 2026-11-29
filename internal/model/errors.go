@@ -10,4 +10,8 @@ var (
 
 	ErrVersionConflict = errors.New("the record was changed by someone else")
 	ErrNotManual       = errors.New("the link was found by a scan, not drawn by hand")
+
+	ErrMergeSelf   = errors.New("a device cannot be merged into itself")
+	ErrMergeTarget = errors.New("the device to merge into does not exist")
+	ErrMergeHost   = errors.New("the device to merge into hosts containers")
 )

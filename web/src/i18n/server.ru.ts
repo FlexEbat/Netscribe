@@ -405,6 +405,13 @@ export const serverRu: Record<string, string> = {
   "the link was found by a scan, not drawn by hand":
     "связь найдена сканированием, а не нарисована вручную",
   "the record was changed by someone else": "запись изменил кто-то другой",
+  "one of the devices was changed by someone else": "одно из устройств изменил кто-то другой",
+  "a device cannot be merged into itself": "устройство нельзя объединить с самим собой",
+  "the device to merge into does not exist": "устройства, с которым нужно объединить, нет",
+  "the device to merge into hosts containers":
+    "устройство, с которым нужно объединить, держит контейнеры",
+  "Merges the device into another one: what hangs on it moves, its MAC and addresses are kept.":
+    "Объединяет устройство с другим: всё, что к нему относится, переходит, MAC и адреса сохраняются.",
   "group must be none or a group id": "group должен быть none или id группы",
   "q must be at most 100 characters without control characters":
     "q: не больше 100 символов без управляющих",

@@ -15,6 +15,7 @@ import {
 } from "@/api/client"
 import { openEvents } from "@/api/events"
 import { DeleteDeviceButton } from "@/components/DeleteDeviceButton"
+import { MergeDeviceButton } from "@/components/MergeDeviceButton"
 import { DeviceForm } from "@/components/DeviceForm"
 import { HistoryTab } from "@/components/HistoryTab"
 import { InterfacesTable } from "@/components/InterfacesTable"
@@ -202,6 +203,13 @@ export function DevicePanel({
                     </option>
                   ))}
                 </select>
+                <MergeDeviceButton
+                  device={state.device}
+                  onMerged={() => {
+                    onChanged?.()
+                    onClose()
+                  }}
+                />
                 <DeleteDeviceButton
                   name={displayName(state.device)}
                   onConfirm={async () => {
